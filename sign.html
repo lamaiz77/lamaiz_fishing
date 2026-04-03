@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Premium Auth Experience</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        :root {
+            /* Light Mode Colors */
+            --primary-bg: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            --card-bg: rgba(255, 255, 255, 0.9);
+            --text-color: #333;
+            --accent-color: #2575fc;
+            --input-bg: #fff;
+            --glass-border: rgba(255, 255, 255, 0.3);
+        }
+
+        [data-theme="dark"] {
+            /* Dark Mode Colors */
+            --primary-bg: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            --card-bg: rgba(15, 15, 25, 0.85);
+            --text-color: #f0f0f0;
+            --accent-color: #00d2ff;
+            --input-bg: #1a1a2e;
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            transition: background 0.4s, color 0.4s;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            background: var(--primary-bg);
+            color: var(--text-color);
+        }
+
+        /* Three.js Canvas Container */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        /* Controls: Language & Theme */
+        .top-controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 15px;
+            z-index: 1000;
+        }
+
+        .control-btn {
+            background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-color);
+            padding: 8px 15px;
+            border-radius: 50px;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        /* Main Container */
+        .auth-container {
+            width: 900px;
+            max-width: 95%;
+            height: 550px;
+            background: var(--card-bg);
+            backdrop-filter: blur(15px);
+            border-radius: 30px;
+            border: 1px solid var(--glass-border);
+            display: flex;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+            transform-style: preserve-3d;
+            perspective: 1000px;
+        }
+
+        /* Forms Styling */
+        .forms-side {
+            flex: 1;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            z-index: 2;
+        }
+
+        .form-content {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .form-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 {
+            color: var(--accent-color);
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            background: var(--input-bg);
+            color: var(--text-color);
+            outline: none;
+        }
+
+        .btn-main {
+            width: 100%;
+            padding: 12px;
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        .btn-main:hover {
+            filter: brightness(1.2);
+            transform: scale(1.02);
+        }
+
+        /* Side Panel (The Image/Info Part) */
+        .info-panel {
+            flex: 1;
+            background: linear-gradient(45deg, #6a11cb 0%, #2575fc 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 40px;
+            position: relative;
+            transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .info-panel h2 { color: white; }
+
+        /* RTL Specifics */
+        [dir="rtl"] .top-controls { left: 20px; right: auto; }
+        
+        /* Mobile View */
+        @media (max-width: 768px) {
+            .auth-container { height: auto; flex-direction: column; }
+            .info-panel { display: none; }
+        }
+    </style>
+</head>
+
+<body data-theme="light" dir="ltr">
+
+    <div id="canvas-container"></div>
+
+    <div class="top-controls">
+        <select class="control-btn" id="lang-select" onchange="changeLanguage()">
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="ar">العربية</option>
+        </select>
+        <button class="control-btn" onclick="toggleTheme()">
+            <i id="theme-icon" class="bi bi-moon-stars-fill"></i>
+        </button>
+    </div>
+
+    <div class="auth-container" id="tilt-card">
+        <div class="forms-side">
+            <div id="login-form" class="form-content active">
+                <h2 data-i18n="login_title">Login</h2>
+                <div class="form-group">
+                    <input type="email" class="form-control" data-i18n-placeholder="email_placeholder" placeholder="Email Address">
+                </div>
+                <div class="form-group">
+                    <input type="password" class="form-control" data-i18n-placeholder="pass_placeholder" placeholder="Password">
+                </div>
+                <button class="btn-main" data-i18n="login_btn">Sign In</button>
+                <p style="text-align: center; margin-top: 20px;">
+                    <span data-i18n="no_account">Don't have an account?</span>
+                    <a href="#" onclick="toggleForm('register')" style="color: var(--accent-color);" data-i18n="register_link">Register</a>
+                </p>
+            </div>
+
+            <div id="register-form" class="form-content">
+                <h2 data-i18n="register_title">Create Account</h2>
+                <div class="form-group">
+                    <input type="text" class="form-control" data-i18n-placeholder="name_placeholder" placeholder="Full Name">
+                </div>
+                <div class="form-group">
+                    <input type="email" class="form-control" data-i18n-placeholder="email_placeholder" placeholder="Email Address">
+                </div>
+                <div class="form-group">
+                    <input type="password" class="form-control" data-i18n-placeholder="pass_placeholder" placeholder="Password">
+                </div>
+                <button class="btn-main" data-i18n="register_btn">Create Account</button>
+                <p style="text-align: center; margin-top: 20px;">
+                    <span data-i18n="has_account">Already have an account?</span>
+                    <a href="#" onclick="toggleForm('login')" style="color: var(--accent-color);" data-i18n="login_link">Login</a>
+                </p>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <div id="info-login">
+                <h2 data-i18n="welcome_back">Welcome Back!</h2>
+                <p data-i18n="welcome_desc">Enter your details and start your journey with us.</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // 1. Translation Data
+        const translations = {
+            en: {
+                login_title: "Login",
+                register_title: "Create Account",
+                email_placeholder: "Email Address",
+                pass_placeholder: "Password",
+                name_placeholder: "Full Name",
+                login_btn: "Sign In",
+                register_btn: "Sign Up",
+                no_account: "Don't have an account?",
+                has_account: "Already have an account?",
+                register_link: "Register",
+                login_link: "Login",
+                welcome_back: "Welcome!",
+                welcome_desc: "Connect with the world in a 3D space."
+            },
+            fr: {
+                login_title: "Connexion",
+                register_title: "Inscription",
+                email_placeholder: "Adresse e-mail",
+                pass_placeholder: "Mot de passe",
+                name_placeholder: "Nom complet",
+                login_btn: "Se connecter",
+                register_btn: "S'inscrire",
+                no_account: "Pas de compte ?",
+                has_account: "Déjà un compte ?",
+                register_link: "S'inscrire",
+                login_link: "Se connecter",
+                welcome_back: "Bonjour !",
+                welcome_desc: "Rejoignez notre espace 3D interactif."
+            },
+            ar: {
+                login_title: "تسجيل الدخول",
+                register_title: "إنشاء حساب",
+                email_placeholder: "البريد الإلكتروني",
+                pass_placeholder: "كلمة المرور",
+                name_placeholder: "الاسم الكامل",
+                login_btn: "دخول",
+                register_btn: "إنشاء حساب",
+                no_account: "ليس لديك حساب؟",
+                has_account: "لديك حساب بالفعل؟",
+                register_link: "سجل الآن",
+                login_link: "دخول",
+                welcome_back: "أهلاً بك!",
+                welcome_desc: "تواصل مع العالم في فضاء ثلاثي الأبعاد."
+            }
+        };
+
+        // 2. Language & Theme Logic
+        function changeLanguage() {
+            const lang = document.getElementById('lang-select').value;
+            document.body.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+            document.documentElement.lang = lang;
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                el.innerText = translations[lang][key];
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                el.placeholder = translations[lang][key];
+            });
+        }
+
+        function toggleTheme() {
+            const body = document.body;
+            const icon = document.getElementById('theme-icon');
+            if (body.getAttribute('data-theme') === 'light') {
+                body.setAttribute('data-theme', 'dark');
+                icon.className = 'bi bi-sun-fill';
+            } else {
+                body.setAttribute('data-theme', 'light');
+                icon.className = 'bi bi-moon-stars-fill';
+            }
+        }
+
+        function toggleForm(type) {
+            document.getElementById('login-form').classList.toggle('active', type === 'login');
+            document.getElementById('register-form').classList.toggle('active', type === 'register');
+        }
+
+        // 3. Three.js - 3D Background (Animated Floating Particles)
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const geometry = new THREE.TorusKnotGeometry(10, 3, 100, 16);
+        const material = new THREE.MeshNormalMaterial({ wireframe: true });
+        const torusKnot = new THREE.Mesh(geometry, material);
+        scene.add(torusKnot);
+
+        camera.position.z = 30;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            torusKnot.rotation.x += 0.01;
+            torusKnot.rotation.y += 0.01;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // 4. Interactive 3D Tilt Effect
+        const card = document.getElementById('tilt-card');
+        document.addEventListener('mousemove', (e) => {
+            let xAxis = (window.innerWidth / 2 - e.pageX) / 25;
+            let yAxis = (window.innerHeight / 2 - e.pageY) / 25;
+            card.style.transform = `rotateY(${xAxis}deg) rotateX(${yAxis}deg)`;
+        });
+
+        // Reset rotation on mouse leave
+        document.addEventListener('mouseleave', () => {
+            card.style.transform = `rotateY(0deg) rotateX(0deg)`;
+            card.style.transition = "all 0.5s ease";
+        });
+
+        document.addEventListener('mouseenter', () => {
+            card.style.transition = "none";
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Initialize default language
+        changeLanguage();
+    </script>
+</body>
+</html>
